@@ -69,6 +69,7 @@ func (s *streamer) CloseWithError(err error) error {
 type doneReader struct {
 	closed     chan struct{}
 	closedOnce sync.Once
+	closeErr   error
 	length     int64 // length of the underlying reader in bytes, if known. ≤0 indicates unknown
 	read       int64 // number of bytes read
 	io.ReadCloser
@@ -82,9 +83,11 @@ func newDoneReader(r io.ReadCloser, length int64) *doneReader {
 }
 
 func (r *doneReader) Close() error {
-	err := r.ReadCloser.Close()
-	r.closedOnce.Do(func() { close(r.closed) })
-	return err
+	r.closedOnce.Do(func() {
+		r.closeErr = r.ReadCloser.Close()
+		close(r.closed)
+	})
+	return r.closeErr
 }
 
 func (r *doneReader) Read(p []byte) (int, error) {
