@@ -346,6 +346,49 @@ type protoMarshalerReader struct {
 	*prototest.Greeting
 }
 
+func TestResponseEncodePreservesExistingError(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		encode func(*Response)
+	}{
+		{
+			name: "protobuf",
+			encode: func(rsp *Response) {
+				rsp.EncodeAsProtobuf(&prototest.Greeting{
+					Message: "Hello world!",
+				})
+			},
+		},
+		{
+			name: "legacy protobuf",
+			encode: func(rsp *Response) {
+				rsp.EncodeAsLegacyProtobuf(&legacyprototest.LegacyGreeting{
+					Message: "Hello world!",
+				})
+			},
+		},
+		{
+			name: "protobuf JSON",
+			encode: func(rsp *Response) {
+				rsp.EncodeAsProtobufJSON(&prototest.Greeting{
+					Message: "Hello world!",
+				})
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rsp := NewResponse(Request{})
+			originalErr := errors.New("original response error")
+			rsp.Error = originalErr
+			tt.encode(&rsp)
+			assert.ErrorIs(t, rsp.Error, originalErr)
+		})
+	}
+}
+
 // TestResponseEncodeReader verifies that passing an io.Reader to response.Encode() uses it properly as the body, and
 // does not attempt to encode it as JSON or Protobuf
 func TestResponseEncodeReader(t *testing.T) {
